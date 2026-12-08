@@ -1,0 +1,1394 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A Day in Common</title>
+<meta name="claude:search" content="A narrative accessibility game set in one office building on one morning. The player finds a barrier in a colleague's way, chooses a fix from gamebook-style options, and sees how much time the fix gives back. Dark, text-led interface with hints from an HR colleague and a building map at the end.">
+<style>
+*, *::before, *::after { box-sizing: border-box; }
+
+:root {
+  --bg: #141416;
+  --surface: #1e1e22;
+  --surface-2: #26262b;
+  --text: #eeece6;
+  --muted: #bdb9b1;
+  --border: #8c8981;
+  --accent: #f2c46d;
+  --accent-ink: #141416;
+  --good: #9fd8a4;
+  --partly: #f2c46d;
+  --bad: #f4a3a3;
+  --focus: #f2c46d;
+  --radius: 10px;
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-display: Georgia, "Times New Roman", serif;
+}
+
+html { scroll-padding-top: 5rem; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 1.0625rem;
+  line-height: 1.6;
+}
+
+h1, h2, h3 { font-family: var(--font-display); line-height: 1.25; font-weight: 700; }
+h1 { font-size: clamp(2rem, 6vw, 3rem); margin: 0 0 1rem; }
+h2 { font-size: clamp(1.4rem, 4vw, 1.8rem); margin: 0 0 0.5rem; }
+h3 { font-size: 1.25rem; margin: 0 0 0.5rem; }
+p { margin: 0 0 1rem; }
+
+.sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+}
+
+.skip-link {
+  position: absolute; top: -9999px; left: 1rem; z-index: 100;
+  background: var(--accent); color: var(--accent-ink);
+  padding: 0.75rem 1rem; border-radius: 0 0 var(--radius) var(--radius);
+  font-weight: 600; text-decoration: underline;
+}
+.skip-link:focus { top: 0; }
+
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+:focus:not(:focus-visible) { outline: none; }
+[tabindex="-1"]:focus { outline: none; }
+
+.site-header {
+  display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; align-items: center; justify-content: space-between;
+  max-width: 46rem; margin: 0 auto; padding: 1rem 1.25rem;
+  border-bottom: 1px solid var(--border);
+}
+.brand { margin: 0; font-family: var(--font-display); font-size: 1.125rem; }
+.time-total { margin: 0; font-weight: 600; color: var(--accent); }
+
+main { display: block; max-width: 46rem; margin: 0 auto; padding: 2rem 1.25rem 4rem; }
+
+.lead { color: var(--muted); font-size: 1.125rem; }
+.meta { color: var(--muted); margin-bottom: 1.25rem; }
+
+.panel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1.25rem;
+  margin: 1.5rem 0;
+}
+
+/* Buttons */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem;
+  min-height: 2.75rem; padding: 0.625rem 1.25rem;
+  border-radius: var(--radius); border: 2px solid var(--border);
+  background: transparent; color: var(--text);
+  font: inherit; font-weight: 600; cursor: pointer;
+}
+.btn:hover { border-color: var(--text); }
+.btn-primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.btn-primary:hover { background: #f7d48f; border-color: #f7d48f; }
+.btn-primary:focus-visible { outline-color: var(--text); }
+.btn[disabled] { cursor: not-allowed; color: var(--muted); border-style: dashed; }
+.btn-row { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 1.5rem; }
+
+/* Lists of buttons */
+.choice-list, .item-list, .story-list, .map-list, .hint-list {
+  list-style: none; margin: 0; padding: 0; display: grid; gap: 0.625rem;
+}
+.choice {
+  display: block; width: 100%; text-align: left;
+  min-height: 2.75rem; padding: 0.875rem 1rem;
+  background: var(--surface-2); color: var(--text);
+  border: 2px solid var(--border); border-radius: var(--radius);
+  font: inherit; line-height: 1.5; cursor: pointer;
+}
+.choice:hover { border-color: var(--text); }
+.choice[disabled] { cursor: not-allowed; color: var(--muted); border-style: dashed; }
+.choice .tried { display: block; font-size: 0.9375rem; margin-top: 0.25rem; }
+
+fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+legend { font-weight: 600; margin-bottom: 0.75rem; padding: 0; }
+
+/* Story select */
+.story-card { width: 100%; }
+.story-card .name { display: block; font-family: var(--font-display); font-size: 1.25rem; font-weight: 700; }
+.story-card .role { display: block; color: var(--muted); font-size: 0.9375rem; }
+.story-card .teaser { display: block; margin-top: 0.375rem; }
+.story-card .status { display: block; margin-top: 0.375rem; font-size: 0.9375rem; color: var(--accent); }
+
+/* Find-item minigame */
+.search-row { display: flex; flex-direction: column; gap: 0.375rem; margin-bottom: 0.75rem; }
+.search-row input {
+  min-height: 2.75rem; padding: 0.5rem 0.75rem;
+  background: var(--bg); color: var(--text);
+  border: 2px solid var(--border); border-radius: var(--radius); font: inherit;
+}
+.mg-feedback { min-height: 1.6em; margin-top: 0.75rem; }
+
+/* Theo messages */
+.theo-msg {
+  border-left: 4px solid var(--accent);
+  background: var(--surface-2);
+  padding: 0.75rem 1rem; border-radius: 0 var(--radius) var(--radius) 0;
+  margin: 0.75rem 0;
+}
+.theo-msg .from { display: block; font-size: 0.9375rem; color: var(--muted); font-weight: 600; }
+.theo-msg p:last-child { margin-bottom: 0; }
+
+/* Result */
+.result-time { color: var(--accent); }
+.grade { display: inline-block; font-weight: 600; font-size: 0.9375rem; padding: 0.125rem 0.625rem; border-radius: 999px; border: 2px solid currentColor; }
+.grade-works { color: var(--good); }
+.grade-partly { color: var(--partly); }
+.grade-explained, .grade-fails { color: var(--bad); }
+
+/* Map */
+.map-list { margin-bottom: 1.5rem; }
+.map-item { padding: 1rem; background: var(--surface-2); border-radius: var(--radius); border: 1px solid var(--border); }
+.map-item p { margin: 0.25rem 0 0; }
+details { margin-top: 0.5rem; }
+summary { cursor: pointer; font-weight: 600; min-height: 1.5rem; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Passages, flashbacks, illustrations */
+.passage { margin: 1.5rem 0; }
+.flashback { border-style: dashed; }
+.kicker { color: var(--accent); font-weight: 600; margin-bottom: 0.25rem; }
+.illustration { margin: 1rem 0 1.5rem; }
+.illustration img { display: block; width: 100%; height: auto; border-radius: var(--radius); border: 1px solid var(--border); }
+.illustration figcaption { color: var(--muted); font-size: 0.9375rem; margin-top: 0.5rem; }
+.about { margin: 0 0 1.5rem; padding: 0.75rem 1.25rem; }
+.about[open] { padding-bottom: 1.25rem; }
+.about-sub { font-weight: 700; margin: 1rem 0 0.25rem; }
+
+/* Tool demo */
+.toggles { margin: 0.5rem 0 1rem; }
+.toggle-row { display: flex; align-items: center; gap: 0.75rem; min-height: 2.75rem; }
+.toggle-row input { width: 1.5rem; height: 1.5rem; accent-color: var(--accent); flex: none; }
+.mock-wrap { overflow: auto; border: 2px solid var(--border); border-radius: var(--radius); max-height: 18rem; }
+.mock { background: #ffffff; color: #595959; font-size: 0.8125rem; line-height: 1.5; padding: 1rem; }
+.mock p { margin: 0 0 0.5rem; }
+.mock .mock-title { font-weight: 700; font-size: 1.125em; color: #3d3d3d; }
+.mock .mock-link { color: #1f4fa8; text-decoration: underline; }
+.mock .mock-img { width: 8em; height: 4em; background: #d9d9d9; border-radius: 4px; }
+.mock.zoom { font-size: 1.625rem; width: 200%; }
+.mock.contrast { background: #000000; color: #ffeb3b; }
+.mock.contrast .mock-title { color: #ffeb3b; }
+.mock.contrast .mock-link { color: #7fdbff; }
+.mock.contrast .mock-img { background: #555555; }
+.reader-out { margin-top: 1rem; }
+.reader-lines { margin: 0; padding-left: 1.25rem; }
+
+/* Kiosk minigame */
+.controls-hint { color: var(--muted); }
+.kiosk { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 1rem; align-items: start; }
+.kiosk-controls { display: flex; flex-direction: column; gap: 0.625rem; position: sticky; top: 1rem; }
+.kiosk-btn { min-width: 7rem; min-height: 3.25rem; }
+.kiosk-list .is-current .choice { border-color: var(--accent); border-width: 3px; background: #332f27; }
+.kiosk-list .is-current .choice::before { content: "▶ "; color: var(--accent); }
+@media (max-width: 520px) {
+  .kiosk { grid-template-columns: minmax(0, 1fr); }
+  .kiosk-controls { flex-direction: row; flex-wrap: wrap; position: static; }
+  .kiosk-btn { min-width: 0; flex: 1 1 5rem; }
+}
+
+/* Before / after comparison */
+.compare { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+.compare .illustration { margin: 0; }
+@media (max-width: 520px) { .compare { grid-template-columns: minmax(0, 1fr); } }
+</style>
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to main content</a>
+<header class="site-header">
+  <p class="brand" id="brand">A Day in Common</p>
+  <p class="time-total" id="time-total" hidden></p>
+</header>
+<main id="main" tabindex="-1"></main>
+<div id="live" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
+<script>
+window.GAME_TEXT = {
+  lang: 'en',
+  ui: {
+    gameTitle: 'A Day in Common',
+    pageTitle: '{screen} | A Day in Common',
+    titleScreen: 'Home',
+    tagline: 'Four colleagues. One building. One morning.',
+    intro: 'Each story follows one colleague through a morning in which the building, its tools or its habits get in their way. First you find what blocks them. Then you decide what the workplace does about it: as HR before the day, or as their team leader during it. Every good fix gives your colleague time back.',
+    begin: 'Begin',
+    continueSaved: 'Continue where you left off',
+    startOver: 'Start over',
+    startOverDone: 'Progress cleared. You are starting fresh.',
+    selectTitle: 'Choose a story',
+    selectLead: 'Each story follows one colleague through the same morning.',
+    storyLocked: 'Coming later',
+    storyDone: 'Finished',
+    back: 'Back',
+    home: 'Home',
+    timeTotal: 'Time given back: {minutes} min',
+    sceneMeta: '{time} · {place}',
+    chooseHeading: 'Choose the fix',
+    askTheo: 'Ask Theo',
+    askTheoLevel: 'hint {level} of {max}',
+    noMoreHints: 'No more hints',
+    theoFrom: 'Message from Theo, HR',
+    hintsHeading: 'Theo’s hints',
+    tried: 'Tried: this did not work',
+    failHeading: 'That did not work',
+    failHint: 'The barrier is still there. You can choose again.',
+    explainedHeading: 'The fix is in place, but late',
+    resultMinutes: '+{minutes} minutes for {name}',
+    resultZero: 'No time given back to {name}',
+    resultZeroText: '{name} carried the barrier until now.',
+    partlyIntro: 'Today this solution worked, but it may not be possible another day. For a long-term fix of the barrier, this would be the better option:',
+    gradeWorks: 'Worked',
+    gradeWorksSecond: 'Worked on the second try',
+    gradePartly: 'Partly worked',
+    gradeExplained: 'Fixed after Theo explained',
+    introKicker: 'Before you start',
+    introStart: 'Start {name}’s story',
+    aboutChar: 'About {name}',
+    chooseAnother: 'Choose another story',
+    continue: 'Continue',
+    seeMap: 'See the building map',
+    mapTitle: 'The building map',
+    mapLead: 'Every barrier you met this morning, and how it was fixed.',
+    mapTotal: 'Total time given back: {minutes} minutes',
+    mapEmpty: 'No barriers fixed yet.',
+    mapMissed: 'Time that could still be given back: {minutes} minutes. Play a story again to win it back.',
+    mapAllWon: 'You gave back every minute possible.',
+    mapFullFix: 'The long-term fix',
+    mapMinutes: '{minutes} min given back',
+    playAnother: 'Choose another story',
+    mgFound: 'Found it.',
+    mgControls: 'Kiosk controls',
+    mgUp: 'Up',
+    mgDown: 'Down',
+    mgSelect: 'Select',
+    resultsCount: '{count} of {total} items shown',
+    noResults: 'Nothing matches. Try another word.'
+  },
+  stories: [
+    {
+      id: 'maya-test',
+      name: 'Maya',
+      title: 'Test story: Maya’s first morning',
+      role: 'Software engineer',
+      teaser: 'Maya has low vision and starts a new job today. A short test of the game engine.',
+      start: 'arrive',
+      introImage: {
+        alt: 'Maya at her desk, working on a laptop. Her screen shows large yellow text on a black background.',
+        width: 640,
+        height: 280,
+        svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 280"><rect width="640" height="280" fill="#1e1e22"/><rect x="60" y="200" width="520" height="16" rx="4" fill="#8c6a43"/><rect x="90" y="216" width="14" height="64" fill="#6e5234"/><rect x="536" y="216" width="14" height="64" fill="#6e5234"/><rect x="300" y="70" width="220" height="130" rx="8" fill="#000000" stroke="#8c8981" stroke-width="4"/><rect x="318" y="92" width="150" height="16" rx="3" fill="#ffeb3b"/><rect x="318" y="122" width="184" height="12" rx="3" fill="#ffeb3b"/><rect x="318" y="144" width="160" height="12" rx="3" fill="#ffeb3b"/><rect x="318" y="166" width="120" height="12" rx="3" fill="#7fdbff"/><circle cx="190" cy="92" r="30" fill="#c69a74"/><path d="M160 86 Q190 44 222 86 Q214 66 190 64 Q166 66 160 86 Z" fill="#3a2a1e"/><path d="M130 200 Q132 132 190 128 Q248 132 252 200 Z" fill="#4f6f9a"/><rect x="236" y="184" width="70" height="16" rx="6" fill="#c69a74"/><rect x="420" y="176" width="30" height="20" rx="4" fill="#bdb9b1"/></svg>'
+      },
+      intro: [
+        {
+          heading: 'Who Maya is',
+          body: [
+            'Maya is an experienced software engineer. Today is her first day at a new company. She is good at her job, she has prepared carefully for this morning, and she is excited about starting a new chapter in her professional life.'
+          ]
+        },
+        {
+          heading: 'What low vision means for Maya',
+          body: [
+            'Low vision is sight that cannot be fully corrected, even with glasses, contact lenses or surgery. It may make some everyday tasks more challenging, but assistive technology and accessible surroundings make them work smoothly. Most people with low vision can see, but not everything. Low vision is different from blindness, and the experience of vision is different for every person.',
+            'Maya moves around confidently and recognises faces up close. What is hard for her is small or pale text, fine detail, and anything she has to read from a long distance, like slides on a projector across a room.'
+          ]
+        },
+        {
+          heading: 'Maya at work',
+          body: [
+            'On her computer, Maya uses two tools together: a screen magnifier for most of her work, and a screen reader that reads long texts aloud. Both tools can be customised to a person’s own needs, and Maya has spent years setting them up exactly the way she needs them. On her phone she uses the built-in zoom.',
+            'With her own tools, Maya does the same work as any other senior engineer. Without them, reading her screen becomes difficult.'
+          ]
+        },
+        {
+          heading: 'Your morning',
+          body: [
+            'You follow Maya from the lobby to her first all-hands meeting. At two moments you also step into the shoes of the people who shape her morning: Theo in HR, before her first day, and her team leader, on her first day.',
+            'This game does not imitate low vision. It shows the barriers around Maya, not what she sees. You will see how much of Maya’s day goes into working around small inconveniences that easily add up to hours. Help her by giving that time back: remove the barriers, with little effort and a little thought.'
+          ]
+        }
+      ],
+      scenes: {
+        arrive: {
+          heading: 'Arrival',
+          time: '8:47 AM',
+          place: 'Lobby',
+          steps: [
+            {
+              type: 'passage',
+              body: [
+                'Maya arrives ten minutes early. Last night she walked the route from the bus stop twice, to be sure. She loves to be prepared and on time.',
+                'When she enters, a check-in kiosk greets visitors. The text on its screen is small, light grey on white, and crowded with promotions, notices and menus. There is no way to enlarge it. Maya leans close and reads it a few words at a time.'
+              ],
+              image: {
+                alt: 'A bright lobby with tall windows. A check-in kiosk stands in the middle, its screen full of thin, pale lines of text.',
+                width: 640,
+                height: 280,
+                svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 280"><rect width="640" height="280" fill="#1e1e22"/><rect x="0" y="236" width="640" height="44" fill="#2a2a30"/><rect x="420" y="40" width="170" height="196" fill="#2d3f52"/><line x1="505" y1="40" x2="505" y2="236" stroke="#1e1e22" stroke-width="6"/><rect x="150" y="60" width="130" height="100" rx="6" fill="#eeece6"/><rect x="162" y="74" width="80" height="4" fill="#c9c6bf"/><rect x="162" y="86" width="100" height="3" fill="#d8d5ce"/><rect x="162" y="96" width="90" height="3" fill="#d8d5ce"/><rect x="162" y="106" width="104" height="3" fill="#d8d5ce"/><rect x="162" y="116" width="70" height="3" fill="#d8d5ce"/><rect x="162" y="126" width="96" height="3" fill="#d8d5ce"/><rect x="162" y="136" width="84" height="3" fill="#d8d5ce"/><rect x="205" y="160" width="20" height="76" fill="#8c8981"/><rect x="180" y="228" width="70" height="8" rx="3" fill="#8c8981"/></svg>'
+              }
+            },
+            {
+              type: 'minigame',
+              game: 'findItem',
+              heading: 'Find the check-in on the screen',
+              intro: 'Go through the kiosk screen menu the way Maya has to: one item at a time. Find where she can check in as an expected guest.',
+              controlsHint: 'You can solve this with the keyboard: press Tab to move through the menu and Enter to choose, or use the arrow keys. With a mouse, click an item, or use the large Up, Down and Select buttons beside the menu.',
+              searchLabel: 'Search the kiosk menu',
+              target: 'guests',
+              wrong: 'Not here. Keep looking.',
+              found: '“Expected guests”. Maya’s name is already on the list. It took her several minutes. Large, high-contrast text or a zoom button would have made it a matter of seconds.',
+              solution: {
+                intro: 'The same kiosk, designed so more people can use it:',
+                images: [
+                  {
+                    alt: 'Today’s kiosk: a white screen covered in many thin, pale grey lines of small text, with two faint banners and no visible buttons.',
+                    caption: 'Today: small, pale text, ten crowded options and no way to enlarge anything.',
+                    width: 300,
+                    height: 360,
+                    svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 360"><rect width="300" height="360" fill="#1e1e22"/><rect x="40" y="20" width="220" height="250" rx="8" fill="#ffffff" stroke="#8c8981" stroke-width="4"/><rect x="56" y="36" width="188" height="40" rx="3" fill="#eeeeee"/><rect x="64" y="46" width="90" height="4" fill="#d6d6d6"/><rect x="64" y="56" width="120" height="3" fill="#dddddd"/><g fill="#d9d9d9"><rect x="56" y="90" width="150" height="3"/><rect x="56" y="102" width="130" height="3"/><rect x="56" y="114" width="160" height="3"/><rect x="56" y="126" width="110" height="3"/><rect x="56" y="138" width="170" height="3"/><rect x="56" y="150" width="140" height="3"/><rect x="56" y="162" width="120" height="3"/><rect x="56" y="174" width="155" height="3"/><rect x="56" y="186" width="100" height="3"/><rect x="56" y="198" width="165" height="3"/></g><rect x="56" y="214" width="188" height="40" rx="3" fill="#f2f2f2"/><rect x="64" y="226" width="70" height="3" fill="#dddddd"/><rect x="140" y="270" width="20" height="70" fill="#8c8981"/><rect x="110" y="336" width="80" height="8" rx="3" fill="#8c8981"/></svg>'
+                  },
+                  {
+                    alt: 'A better kiosk: three large buttons with bold dark text, the first one highlighted, and a zoom button in the top corner.',
+                    caption: 'Better: large, high-contrast text, three clear options with check-in first, and a zoom button.',
+                    width: 300,
+                    height: 360,
+                    svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 360"><rect width="300" height="360" fill="#1e1e22"/><rect x="40" y="20" width="220" height="250" rx="8" fill="#ffffff" stroke="#8c8981" stroke-width="4"/><rect x="56" y="36" width="140" height="14" rx="3" fill="#111111"/><rect x="204" y="32" width="40" height="24" rx="4" fill="#111111"/><rect x="212" y="40" width="10" height="8" fill="#ffffff"/><rect x="226" y="38" width="10" height="12" fill="#ffffff"/><rect x="56" y="72" width="188" height="50" rx="6" fill="#111111"/><rect x="70" y="90" width="120" height="14" rx="3" fill="#ffeb3b"/><rect x="56" y="134" width="188" height="50" rx="6" fill="#ffffff" stroke="#111111" stroke-width="4"/><rect x="70" y="152" width="90" height="14" rx="3" fill="#111111"/><rect x="56" y="196" width="188" height="50" rx="6" fill="#ffffff" stroke="#111111" stroke-width="4"/><rect x="70" y="214" width="60" height="14" rx="3" fill="#111111"/><rect x="140" y="270" width="20" height="70" fill="#8c8981"/><rect x="110" y="336" width="80" height="8" rx="3" fill="#8c8981"/></svg>'
+                  }
+                ]
+              },
+              items: [
+                { id: 'cafe', label: 'Today’s café special' },
+                { id: 'fire', label: 'Fire safety notice' },
+                { id: 'parking', label: 'Parking information' },
+                { id: 'wifi', label: 'Visitor Wi-Fi' },
+                { id: 'lost', label: 'Lost property' },
+                { id: 'deliveries', label: 'Deliveries' },
+                { id: 'news', label: 'Building news' },
+                { id: 'guests', label: 'Expected guests' },
+                { id: 'survey', label: 'Feedback survey' },
+                { id: 'language', label: 'Language settings' }
+              ]
+            },
+            {
+              type: 'passage',
+              heading: 'Fourth floor',
+              body: [
+                'At reception, Maya is asked to wait: her team leader is on the way down. A few minutes later they ride the lift up to the fourth floor together.',
+                'The team is waiting with coffee. Maya shakes hands, learns six names, and promises herself to learn the rest by Friday.',
+                'Then she sits down at her new desk by the window. A laptop is waiting there, still in its sleeve. Maya wonders whether she will be able to use it.'
+              ],
+              image: {
+                alt: 'A desk by a window. On it, a closed laptop and a small welcome card.',
+                width: 640,
+                height: 280,
+                svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 280"><rect width="640" height="280" fill="#1e1e22"/><rect x="360" y="24" width="240" height="150" rx="6" fill="#2d3f52"/><line x1="480" y1="24" x2="480" y2="174" stroke="#1e1e22" stroke-width="6"/><line x1="360" y1="99" x2="600" y2="99" stroke="#1e1e22" stroke-width="6"/><rect x="40" y="190" width="560" height="16" rx="4" fill="#8c6a43"/><rect x="70" y="206" width="14" height="70" fill="#6e5234"/><rect x="556" y="206" width="14" height="70" fill="#6e5234"/><rect x="170" y="170" width="200" height="20" rx="4" fill="#bdb9b1"/><rect x="180" y="174" width="180" height="4" rx="2" fill="#8c8981"/><path d="M400 190 L412 150 L452 150 L440 190 Z" fill="#f2c46d"/></svg>'
+              }
+            },
+            {
+              type: 'minigame',
+              game: 'toolDemo',
+              heading: 'At her desk: remembering her setup at home',
+              intro: 'Before she opens it, Maya thinks of her own laptop at home, where she read the company’s onboarding wiki last week. Switch on her settings one by one.',
+              togglesLegend: 'Maya’s settings',
+              toggles: [
+                { id: 'zoom', label: 'Magnification: 200%' },
+                { id: 'contrast', label: 'High contrast: yellow text on black' },
+                { id: 'reader', label: 'Screen reader for long texts' }
+              ],
+              regionLabel: 'The onboarding wiki on Maya’s screen',
+              screen: {
+                title: 'Welcome to the team',
+                lines: [
+                  'Your first week: set up your accounts, meet your buddy and read the coding guide.',
+                  'Questions? Your team leader is your first contact.'
+                ],
+                link: 'Coding guide'
+              },
+              readerHeading: 'What Maya’s screen reader says',
+              readerLines: [
+                'Heading level 1: Welcome to the team.',
+                'Your first week: set up your accounts, meet your buddy and read the coding guide.',
+                'Questions? Your team leader is your first contact.',
+                'Link: Coding guide.',
+                'Image: floor plan of the fourth floor, with the team’s desks marked.'
+              ],
+              readerShown: 'What the screen reader says is shown below the screen.',
+              note: 'These are Maya’s settings. Another person with low vision might need very different ones. The last line shows what a screen reader says about an image that has a written description: a short description of what the image shows.',
+              doneLabel: 'Continue',
+              doneText: 'Maya’s own settings: 200% magnification, high contrast, and a screen reader for long texts.'
+            },
+            {
+              type: 'passage',
+              heading: 'Opening the laptop',
+              body: [
+                'Maya slides the work laptop out of its sleeve and opens it.',
+                'What she will find on it was decided two weeks ago.'
+              ]
+            },
+            {
+              type: 'passage',
+              flashback: 'Two weeks earlier',
+              heading: 'Theo’s office',
+              body: [
+                'Theo, the HR manager, is preparing for three new starters. Maya’s name is on the list, with a note from her interview: she has low vision and uses a screen magnifier and a screen reader.',
+                'The note does not say which software, or which settings she relies on.'
+              ],
+              image: {
+                alt: 'An office desk with a monitor showing a list of new starters, a sheet of notes and a potted plant.',
+                width: 640,
+                height: 280,
+                svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 280"><rect width="640" height="280" fill="#1e1e22"/><rect x="60" y="190" width="520" height="16" rx="4" fill="#8c6a43"/><rect x="90" y="206" width="14" height="70" fill="#6e5234"/><rect x="536" y="206" width="14" height="70" fill="#6e5234"/><rect x="230" y="70" width="180" height="110" rx="6" fill="#26262b" stroke="#8c8981" stroke-width="4"/><rect x="250" y="92" width="110" height="8" rx="3" fill="#f2c46d"/><rect x="250" y="112" width="140" height="6" rx="3" fill="#bdb9b1"/><rect x="250" y="128" width="140" height="6" rx="3" fill="#bdb9b1"/><rect x="250" y="144" width="140" height="6" rx="3" fill="#bdb9b1"/><rect x="310" y="180" width="20" height="10" fill="#8c8981"/><rect x="440" y="160" width="70" height="30" rx="3" fill="#eeece6"/><rect x="450" y="168" width="50" height="3" fill="#8c8981"/><rect x="450" y="176" width="40" height="3" fill="#8c8981"/><rect x="120" y="150" width="34" height="40" rx="4" fill="#6e5234"/><circle cx="137" cy="132" r="26" fill="#4f7a4f"/></svg>'
+              }
+            },
+            {
+              type: 'decision',
+              legend: 'Two weeks before Maya starts, what does Theo arrange for her work laptop?',
+              mapLabel: 'Maya’s tools on day one',
+              minutes: 120,
+              fixOption: 'ask',
+              options: [
+                {
+                  id: 'standard', grade: 'fails',
+                  text: 'Theo installs a standard magnifier on every new laptop, without asking anyone.',
+                  consequence: ['Back in the present: the magnifier on Maya’s laptop is not the one she uses. There is no screen reader, and none of her settings are there.']
+                },
+                {
+                  id: 'ask', grade: 'works', flag: 'asked_maya',
+                  text: 'Theo sends Maya a pre-boarding form asking which tools and settings she uses, so he can have them installed before she arrives. This way, she can start working effectively from day one.',
+                  consequence: ['Back in the present: her own magnifier and screen reader are installed, with her settings. Maya opens the onboarding wiki and starts reading.']
+                },
+                {
+                  id: 'reader', grade: 'partly',
+                  text: 'Theo arranges for a colleague to read the onboarding documents aloud to Maya.',
+                  consequence: ['Back in the present: a colleague reads the key pages aloud. Maya gets through them, but only while the colleague has time, and she has to rely on someone else’s schedule and effort.'],
+                  fullFix: 'Ask Maya before her first day which software and settings she uses, and have them installed and ready.'
+                },
+                {
+                  id: 'own', grade: 'fails',
+                  text: 'Theo asks Maya to bring her own laptop.',
+                  consequence: ['Back in the present: Maya’s laptop is not allowed on the company network. She cannot log in to anything.']
+                }
+              ],
+              hints: [
+                'Who knows best what Maya needs on her laptop?',
+                'My job is to set things up before the first day. What could I ask first?',
+                'Ask Maya, before day one, which tools and settings she uses.'
+              ],
+              explanation: 'The fix was to ask Maya before her first day which tools, including software, and settings she uses. A general solution chosen without her missed what she actually needs.'
+            }
+          ],
+          next: 'allhands'
+        },
+        allhands: {
+          heading: 'The all-hands',
+          time: '11:00 AM',
+          place: 'Main meeting room',
+          steps: [
+            {
+              type: 'passage',
+              body: [
+                { if: 'asked_maya', text: 'Maya has spent the morning on the onboarding courses and small day-one tasks. With the right software and settings, she could start working straight away.' },
+                { unless: 'asked_maya', text: 'Maya has spent the morning installing a screen reader and a screen magnifier and setting them up, because they were not on the computer. So she could not start the onboarding courses or the rest of her day-one tasks.' },
+                'The all-hands meeting runs on a projector at the front of the room. The slides are full of charts with small labels and no descriptions. From her seat, Maya cannot read them. On her own laptop, with her tools, she could, if the file is accessible for the magnifier and the screen reader.',
+                'The roadmap for Maya’s team, the plan for her first project, is on one of the charts.'
+              ],
+              image: {
+                alt: 'A meeting room with rows of chairs facing a projector screen. The screen shows a bar chart with tiny, unreadable labels.',
+                width: 640,
+                height: 280,
+                svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 280"><rect width="640" height="280" fill="#1e1e22"/><rect x="170" y="24" width="300" height="150" rx="4" fill="#eeece6"/><rect x="200" y="130" width="34" height="30" fill="#bdb9b1"/><rect x="250" y="100" width="34" height="60" fill="#bdb9b1"/><rect x="300" y="80" width="34" height="80" fill="#bdb9b1"/><rect x="350" y="60" width="34" height="100" fill="#bdb9b1"/><rect x="400" y="110" width="34" height="50" fill="#bdb9b1"/><rect x="200" y="38" width="120" height="5" fill="#c9c6bf"/><g fill="#3a3a40"><rect x="80" y="210" width="60" height="40" rx="6"/><rect x="160" y="210" width="60" height="40" rx="6"/><rect x="240" y="210" width="60" height="40" rx="6"/><rect x="340" y="210" width="60" height="40" rx="6"/><rect x="420" y="210" width="60" height="40" rx="6"/><rect x="500" y="210" width="60" height="40" rx="6"/></g></svg>'
+              }
+            },
+            {
+              type: 'decision',
+              legend: 'The all-hands starts in an hour. What does Maya’s team leader do?',
+              mapLabel: 'The roadmap slide',
+              minutes: 40,
+              fixOption: 'share',
+              options: [
+                {
+                  id: 'print', grade: 'fails',
+                  text: 'The team leader prints the slides on paper in large type, without asking Maya.',
+                  consequence: ['Maya works on screen, with her magnifier and her screen reader. A paper copy works with neither.']
+                },
+                {
+                  id: 'colleague', grade: 'partly',
+                  text: 'The team leader asks a colleague to sit next to Maya and explain the charts.',
+                  consequence: ['Maya gets the roadmap. It depends on one colleague’s kindness, and the colleague may miss part of the meeting.'],
+                  fullFix: 'Share the slides before the meeting, with a written description for every chart, and ask the presenter to describe the charts aloud. Then Maya does not depend on anyone’s goodwill.'
+                },
+                {
+                  id: 'share', grade: 'works',
+                  text: 'The team leader shares the slides in advance, with a written description for every chart, and asks the presenter to describe the charts aloud.',
+                  consequence: ['Maya follows the roadmap on her own laptop. Her screen reader reads the chart descriptions, and the spoken descriptions also help colleagues joining remotely.']
+                },
+                {
+                  id: 'skip', grade: 'fails',
+                  text: 'The team leader tells Maya the slides do not matter much.',
+                  consequence: ['The roadmap is exactly what Maya needs for her first task. She has to ask around for it all afternoon.']
+                }
+              ],
+              hints: [
+                'What could Maya receive before the meeting starts, so she knows the project details?',
+                'Charts need words. Who could provide them, and when?',
+                'Share the slides in advance, describe every chart in writing, and have it described aloud.'
+              ],
+              explanation: 'The fix was to share the slides before the meeting, with every chart described in writing and aloud. That way Maya could follow the roadmap herself, with her own tools.'
+            }
+          ],
+          next: null
+        }
+      }
+    },
+    {
+      id: 'theo',
+      name: 'Theo',
+      title: 'Theo’s story',
+      role: 'HR manager',
+      teaser: 'Unlocks later in the game.',
+      locked: true
+    }
+  ]
+};
+</script>
+<script>
+/* Find-item minigame: the player searches a crowded list for the one item they need.
+   Works with Tab and Enter, arrow keys, search, direct clicks, and large on-screen
+   Up / Down / Select buttons for pointer-only players. No timers. */
+(function () {
+  'use strict';
+  window.MINIGAMES = window.MINIGAMES || {};
+
+  window.MINIGAMES.findItem = function mount(container, cfg, api) {
+    var uid = 'mg-' + Math.random().toString(36).slice(2, 8);
+    var finished = false;
+    var debounce = null;
+    var cursor = 0;
+
+    function el(tag, cls, text) {
+      var n = document.createElement(tag);
+      if (cls) n.className = cls;
+      if (text) n.textContent = text;
+      return n;
+    }
+
+    var section = el('section', 'panel');
+    section.setAttribute('aria-labelledby', uid + '-h');
+    var h = el('h3', null, cfg.heading);
+    h.id = uid + '-h';
+    section.appendChild(h);
+    section.appendChild(el('p', null, cfg.intro));
+    if (cfg.controlsHint) section.appendChild(el('p', 'controls-hint', cfg.controlsHint));
+
+    var row = el('div', 'search-row');
+    var label = el('label', null, cfg.searchLabel);
+    label.htmlFor = uid + '-search';
+    var input = document.createElement('input');
+    input.type = 'search';
+    input.id = uid + '-search';
+    input.autocomplete = 'off';
+    input.setAttribute('aria-describedby', uid + '-count');
+    row.appendChild(label);
+    row.appendChild(input);
+    section.appendChild(row);
+
+    var count = el('p', 'meta');
+    count.id = uid + '-count';
+    section.appendChild(count);
+
+    /* Kiosk: control column on the left, menu on the right */
+    var kiosk = el('div', 'kiosk');
+    var controls = el('div', 'kiosk-controls');
+    controls.setAttribute('role', 'group');
+    controls.setAttribute('aria-label', api.t('mgControls'));
+    function ctrl(text, arrow, fn) {
+      var b = el('button', 'btn kiosk-btn');
+      b.type = 'button';
+      if (arrow) {
+        var a = el('span', null, arrow);
+        a.setAttribute('aria-hidden', 'true');
+        b.appendChild(a);
+      }
+      b.appendChild(document.createTextNode(text));
+      b.addEventListener('click', fn);
+      controls.appendChild(b);
+      return b;
+    }
+    ctrl(api.t('mgUp'), '▲ ', function () { move(-1, false); });
+    ctrl(api.t('mgDown'), '▼ ', function () { move(1, false); });
+    ctrl(api.t('mgSelect'), null, function () {
+      var v = visible();
+      if (v.length) pick(v[Math.min(cursor, v.length - 1)].item);
+    });
+    kiosk.appendChild(controls);
+
+    var list = el('ul', 'item-list kiosk-list');
+    kiosk.appendChild(list);
+    section.appendChild(kiosk);
+
+    var feedback = el('p', 'mg-feedback');
+    section.appendChild(feedback);
+
+    var buttons = cfg.items.map(function (item) {
+      var li = el('li');
+      var b = el('button', 'choice', item.label);
+      b.type = 'button';
+      b.addEventListener('click', function () { pick(item); });
+      b.addEventListener('focus', function () { setCursor(visible().indexOf(entry)); });
+      b.addEventListener('keydown', function (e) {
+        if (e.key === 'ArrowDown') { e.preventDefault(); move(1, true); }
+        if (e.key === 'ArrowUp') { e.preventDefault(); move(-1, true); }
+      });
+      li.appendChild(b);
+      list.appendChild(li);
+      var entry = { item: item, li: li, button: b };
+      return entry;
+    });
+
+    function visible() {
+      return buttons.filter(function (x) { return !x.li.hidden; });
+    }
+
+    function setCursor(i) {
+      var v = visible();
+      if (!v.length) return;
+      cursor = Math.max(0, Math.min(i, v.length - 1));
+      buttons.forEach(function (x) {
+        x.li.classList.remove('is-current');
+        x.button.removeAttribute('aria-current');
+      });
+      v[cursor].li.classList.add('is-current');
+      v[cursor].button.setAttribute('aria-current', 'true');
+    }
+
+    function move(delta, moveFocus) {
+      if (finished) return;
+      var v = visible();
+      if (!v.length) return;
+      setCursor((cursor + delta + v.length) % v.length);
+      var current = v[cursor];
+      if (moveFocus) {
+        current.button.focus();
+      } else {
+        current.li.scrollIntoView({ block: 'nearest' });
+        api.announce(current.item.label);
+      }
+    }
+
+    function updateCount(announceIt) {
+      var shown = visible().length;
+      count.textContent = shown === 0
+        ? api.t('noResults')
+        : api.t('resultsCount', { count: shown, total: buttons.length });
+      if (announceIt) api.announce(count.textContent);
+    }
+
+    input.addEventListener('input', function () {
+      var q = input.value.trim().toLowerCase();
+      buttons.forEach(function (x) {
+        x.li.hidden = q !== '' && x.item.label.toLowerCase().indexOf(q) === -1;
+      });
+      setCursor(0);
+      clearTimeout(debounce);
+      debounce = setTimeout(function () { updateCount(true); }, 600);
+      updateCount(false);
+    });
+
+    function pick(item) {
+      if (finished) return;
+      if (item.id === cfg.target) {
+        finished = true;
+        feedback.textContent = api.t('mgFound') + ' ' + cfg.found;
+        api.done(feedback.textContent);
+      } else {
+        feedback.textContent = item.label + ': ' + (item.wrong || cfg.wrong);
+        api.announce(feedback.textContent);
+      }
+    }
+
+    setCursor(0);
+    updateCount(false);
+    container.appendChild(section);
+    return { focusTarget: h };
+  };
+})();
+</script>
+<script>
+/* Tool demo: shows how a character's own assistive tools change a screen.
+   It demonstrates the tools, never imitates the impairment. No timers, no win condition. */
+(function () {
+  'use strict';
+  window.MINIGAMES = window.MINIGAMES || {};
+
+  window.MINIGAMES.toolDemo = function mount(container, cfg, api) {
+    var uid = 'demo-' + Math.random().toString(36).slice(2, 8);
+
+    function el(tag, cls, text) {
+      var n = document.createElement(tag);
+      if (cls) n.className = cls;
+      if (text) n.textContent = text;
+      return n;
+    }
+
+    var section = el('section', 'panel');
+    section.setAttribute('aria-labelledby', uid + '-h');
+    var h = el('h3', null, cfg.heading);
+    h.id = uid + '-h';
+    section.appendChild(h);
+    section.appendChild(el('p', null, cfg.intro));
+
+    /* Toggles: native checkboxes */
+    var fs = el('fieldset', 'toggles');
+    fs.appendChild(el('legend', null, cfg.togglesLegend));
+    var toggles = {};
+    cfg.toggles.forEach(function (tg) {
+      var row = el('div', 'toggle-row');
+      var input = document.createElement('input');
+      input.type = 'checkbox';
+      input.id = uid + '-' + tg.id;
+      var label = el('label', null, tg.label);
+      label.htmlFor = input.id;
+      row.appendChild(input);
+      row.appendChild(label);
+      fs.appendChild(row);
+      toggles[tg.id] = input;
+    });
+    section.appendChild(fs);
+
+    /* The mock screen, in a keyboard-scrollable region */
+    var region = el('div', 'mock-wrap');
+    region.setAttribute('role', 'region');
+    region.setAttribute('aria-label', cfg.regionLabel);
+    region.tabIndex = 0;
+    var mock = el('div', 'mock');
+    mock.appendChild(el('p', 'mock-title', cfg.screen.title));
+    cfg.screen.lines.forEach(function (line) { mock.appendChild(el('p', null, line)); });
+    mock.appendChild(el('p', 'mock-link', cfg.screen.link));
+    var img = el('div', 'mock-img');
+    img.setAttribute('aria-hidden', 'true');
+    mock.appendChild(img);
+    region.appendChild(mock);
+    section.appendChild(region);
+
+    /* What the screen reader says */
+    var reader = el('div', 'reader-out');
+    reader.hidden = true;
+    reader.appendChild(el('p', 'about-sub', cfg.readerHeading));
+    var ul = el('ul', 'reader-lines');
+    cfg.readerLines.forEach(function (line) { ul.appendChild(el('li', null, line)); });
+    reader.appendChild(ul);
+    section.appendChild(reader);
+
+    section.appendChild(el('p', 'meta', cfg.note));
+
+    function update() {
+      mock.classList.toggle('zoom', toggles.zoom.checked);
+      mock.classList.toggle('contrast', toggles.contrast.checked);
+      var showReader = toggles.reader.checked;
+      if (showReader && reader.hidden) api.announce(cfg.readerShown);
+      reader.hidden = !showReader;
+    }
+    Object.keys(toggles).forEach(function (k) { toggles[k].addEventListener('change', update); });
+
+    var row = el('div', 'btn-row');
+    var btn = el('button', 'btn btn-primary', cfg.doneLabel);
+    btn.type = 'button';
+    btn.addEventListener('click', function () { api.done(cfg.doneText); });
+    row.appendChild(btn);
+    section.appendChild(row);
+
+    container.appendChild(section);
+    return { focusTarget: h };
+  };
+})();
+</script>
+<script>
+/* A Day in Common: game engine.
+   Plays any story from the text file. A scene is a sequence of steps:
+   passages (story text, flashbacks, illustrations), minigames and decisions.
+   Also handles flags, Theo's hints, time given back, saving and the building map. */
+(function () {
+  'use strict';
+
+  var TEXT = window.GAME_TEXT;
+  var SAVE_KEY = 'adic-save-v2';
+  var main = document.getElementById('main');
+  var live = document.getElementById('live');
+  var totalEl = document.getElementById('time-total');
+  var brandEl = document.getElementById('brand');
+
+  var state = freshState();
+
+  /* ---------- helpers ---------- */
+
+  function freshState() {
+    return { v: 2, screen: 'title', storyId: null, sceneId: null, flags: {}, results: [], completed: [], scene: null };
+  }
+
+  function freshScene() {
+    return { step: 0, mgText: {}, dec: freshDecision() };
+  }
+
+  function freshDecision() {
+    return { phase: 'play', attempts: 0, tried: [], hintLevel: 0, failId: null, last: null };
+  }
+
+  function t(key, vars) {
+    var s = TEXT.ui[key];
+    if (typeof s !== 'string') return key;
+    return s.replace(/\{(\w+)\}/g, function (m, k) {
+      return vars && vars[k] !== undefined ? vars[k] : m;
+    });
+  }
+
+  function h(tag, attrs, children) {
+    var node = document.createElement(tag);
+    if (attrs) {
+      Object.keys(attrs).forEach(function (k) {
+        var v = attrs[k];
+        if (v === null || v === undefined || v === false) return;
+        if (k === 'text') node.textContent = v;
+        else if (k === 'className') node.className = v;
+        else if (k === 'onClick') node.addEventListener('click', v);
+        else if (v === true) node.setAttribute(k, '');
+        else node.setAttribute(k, v);
+      });
+    }
+    (children || []).forEach(function (c) {
+      if (c === null || c === undefined) return;
+      node.appendChild(typeof c === 'string' ? document.createTextNode(c) : c);
+    });
+    return node;
+  }
+
+  function announce(msg) {
+    live.textContent = '';
+    setTimeout(function () { live.textContent = msg; }, 60);
+  }
+
+  function focus(node) {
+    if (!node) return;
+    if (!node.hasAttribute('tabindex') && !/^(BUTTON|A|INPUT)$/.test(node.tagName)) node.setAttribute('tabindex', '-1');
+    node.focus();
+    node.scrollIntoView({ block: 'start' });
+  }
+
+  function save() {
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch (e) { /* storage unavailable */ }
+  }
+
+  function loadSaved() {
+    try {
+      var raw = localStorage.getItem(SAVE_KEY);
+      if (!raw) return null;
+      var s = JSON.parse(raw);
+      return s && s.v === 2 ? s : null;
+    } catch (e) { return null; }
+  }
+
+  function clearSaved() {
+    try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* storage unavailable */ }
+  }
+
+  function story(id) {
+    return TEXT.stories.filter(function (s) { return s.id === id; })[0];
+  }
+
+  function currentStory() { return story(state.storyId); }
+  function currentScene() { return currentStory().scenes[state.sceneId]; }
+
+  function totalMinutes() {
+    return state.results.reduce(function (sum, r) { return sum + r.minutes; }, 0);
+  }
+
+  function setPageTitle(screenName) {
+    document.title = t('pageTitle', { screen: screenName });
+  }
+
+  function updateTotal(show) {
+    totalEl.hidden = !show;
+    totalEl.textContent = t('timeTotal', { minutes: totalMinutes() });
+  }
+
+  function lineVisible(line) {
+    if (typeof line === 'string') return true;
+    if (line.if && !state.flags[line.if]) return false;
+    if (line.unless && state.flags[line.unless]) return false;
+    return true;
+  }
+
+  function lineText(line) { return typeof line === 'string' ? line : line.text; }
+
+  function paragraphs(lines) {
+    return (lines || []).filter(lineVisible).map(function (line) { return h('p', { text: lineText(line) }); });
+  }
+
+  function theoMsg(texts) {
+    return h('div', { className: 'theo-msg' }, [h('span', { className: 'from', text: t('theoFrom') })]
+      .concat(texts.map(function (p) { return h('p', { text: p }); })));
+  }
+
+  /* An image is shown only with a description (alt) or an explicit decorative mark. */
+  function figure(img) {
+    if (!img) return null;
+    var hasAlt = typeof img.alt === 'string' && img.alt.trim() !== '';
+    if (!hasAlt && img.decorative !== true) {
+      if (window.console) console.warn('Image skipped: it needs alt text or decorative: true', img);
+      return null;
+    }
+    var src = img.svg ? 'data:image/svg+xml,' + encodeURIComponent(img.svg) : img.src;
+    var image = h('img', { src: src, alt: hasAlt ? img.alt : '', width: img.width || null, height: img.height || null });
+    return h('figure', { className: 'illustration' }, [
+      image,
+      img.caption ? h('figcaption', { text: img.caption }) : null
+    ]);
+  }
+
+  function findOption(dec, id) {
+    return dec.options.filter(function (o) { return o.id === id; })[0];
+  }
+
+  /* ---------- screens ---------- */
+
+  function showTitle() {
+    state.screen = 'title';
+    setPageTitle(t('titleScreen'));
+    updateTotal(false);
+    var saved = loadSaved();
+    var hasProgress = saved && saved.screen !== 'title';
+    var heading = h('h1', { text: t('gameTitle') });
+    var buttons = hasProgress
+      ? [
+          h('button', { type: 'button', className: 'btn btn-primary', text: t('continueSaved'), onClick: function () { resume(saved); } }),
+          h('button', { type: 'button', className: 'btn', text: t('startOver'), onClick: startOver })
+        ]
+      : [h('button', { type: 'button', className: 'btn btn-primary', text: t('begin'), onClick: showSelect })];
+    main.replaceChildren(
+      heading,
+      h('p', { className: 'lead', text: t('tagline') }),
+      h('p', { text: t('intro') }),
+      h('div', { className: 'btn-row' }, buttons)
+    );
+    focus(heading);
+  }
+
+  function startOver() {
+    clearSaved();
+    state = freshState();
+    announce(t('startOverDone'));
+    showSelect();
+  }
+
+  function resume(saved) {
+    state = saved;
+    if (state.screen === 'intro' && state.storyId) showIntro();
+    else if (state.screen === 'scene' && state.storyId && state.sceneId) renderScene('step');
+    else if (state.screen === 'map') showMap();
+    else showSelect();
+  }
+
+  function showSelect() {
+    state.screen = 'select';
+    save();
+    setPageTitle(t('selectTitle'));
+    updateTotal(state.results.length > 0);
+    var heading = h('h1', { text: t('selectTitle') });
+    var items = TEXT.stories.map(function (s) {
+      var done = state.completed.indexOf(s.id) !== -1;
+      var status = s.locked ? t('storyLocked') : (done ? t('storyDone') : null);
+      return h('li', null, [
+        h('button', {
+          type: 'button',
+          className: 'choice story-card',
+          disabled: !!s.locked,
+          onClick: s.locked ? null : function () { startStory(s.id); }
+        }, [
+          h('span', { className: 'name', text: s.name }),
+          h('span', { className: 'role', text: s.role }),
+          h('span', { className: 'teaser', text: s.teaser }),
+          status ? h('span', { className: 'status', text: status }) : null
+        ])
+      ]);
+    });
+    main.replaceChildren(
+      heading,
+      h('p', { className: 'lead', text: t('selectLead') }),
+      h('ul', { className: 'story-list' }, items),
+      h('div', { className: 'btn-row' }, [
+        h('button', { type: 'button', className: 'btn', text: t('home'), onClick: showTitle })
+      ])
+    );
+    focus(heading);
+  }
+
+  function startStory(id) {
+    state.results = state.results.filter(function (r) { return r.storyId !== id; });
+    state.completed = state.completed.filter(function (c) { return c !== id; });
+    state.flags = {};
+    state.storyId = id;
+    state.sceneId = story(id).start;
+    state.scene = freshScene();
+    if (story(id).intro) showIntro();
+    else renderScene('heading');
+  }
+
+  /* ---------- story introduction ---------- */
+
+  function showIntro() {
+    state.screen = 'intro';
+    save();
+    var st = currentStory();
+    setPageTitle(t('aboutChar', { name: st.name }));
+    updateTotal(state.results.length > 0);
+    var heading = h('h1', { text: t('aboutChar', { name: st.name }) });
+    var nodes = [h('p', { className: 'kicker', text: t('introKicker') }), heading, figure(st.introImage)];
+    st.intro.forEach(function (sec) {
+      nodes.push(h('h2', { text: sec.heading }));
+      nodes = nodes.concat(paragraphs(sec.body));
+    });
+    nodes.push(h('div', { className: 'btn-row' }, [
+      h('button', { type: 'button', className: 'btn btn-primary', text: t('introStart', { name: st.name }), onClick: function () { renderScene('heading'); } }),
+      h('button', { type: 'button', className: 'btn', text: t('chooseAnother'), onClick: showSelect })
+    ]));
+    main.replaceChildren.apply(main, nodes.filter(Boolean));
+    focus(heading);
+  }
+
+  /* Collapsible About panel shown at the top of every scene. */
+  function aboutPanel(st) {
+    if (!st.intro) return null;
+    var kids = [h('summary', { text: t('aboutChar', { name: st.name }) })];
+    st.intro.forEach(function (sec) {
+      kids.push(h('p', { className: 'about-sub', text: sec.heading }));
+      kids = kids.concat(paragraphs(sec.body));
+    });
+    return h('details', { className: 'panel about' }, kids);
+  }
+
+  /* ---------- scene ---------- */
+
+  function renderScene(focusWhat) {
+    state.screen = 'scene';
+    save();
+    var st = currentStory();
+    var sc = currentScene();
+    var ss = state.scene;
+    setPageTitle(st.title);
+    updateTotal(true);
+
+    var sceneHeading = h('h2', { text: sc.heading });
+    main.replaceChildren(
+      h('h1', { text: st.title }),
+      aboutPanel(st) || document.createTextNode(''),
+      sceneHeading,
+      h('p', { className: 'meta', text: t('sceneMeta', { time: sc.time, place: sc.place }) })
+    );
+
+    var focusNode = sceneHeading;
+    for (var i = 0; i <= ss.step; i++) {
+      var out = renderStep(sc, i, i === ss.step, focusWhat);
+      if (i === ss.step && out && focusWhat !== 'heading') focusNode = out;
+    }
+    focus(focusNode);
+  }
+
+  /* Renders one step. Returns the node that should receive focus when it is the current step. */
+  function renderStep(sc, i, current, focusWhat) {
+    var step = sc.steps[i];
+    var ss = state.scene;
+
+    if (step.type === 'passage') {
+      var heading = step.heading ? h('h3', { text: step.heading }) : null;
+      var kids = [];
+      if (step.flashback) kids.push(h('p', { className: 'kicker', text: step.flashback }));
+      if (heading) kids.push(heading);
+      kids = kids.concat(paragraphs(step.body));
+      var fig = figure(step.image);
+      if (fig) kids.push(fig);
+      var wrap = h(step.flashback ? 'section' : 'div', {
+        className: step.flashback ? 'panel flashback' : 'passage',
+        'aria-label': step.flashback && !step.heading ? step.flashback : null
+      }, kids);
+      main.appendChild(wrap);
+      if (current) main.appendChild(continueButton(sc));
+      return heading || wrap;
+    }
+
+    if (step.type === 'minigame') {
+      if (current && !ss.mgText[i]) {
+        var mg = window.MINIGAMES[step.game](main, step, {
+          t: t,
+          announce: announce,
+          done: function (text) {
+            ss.mgText[i] = text;
+            advance(sc);
+          }
+        });
+        return mg.focusTarget;
+      }
+      var doneHeading = h('h3', { text: step.heading });
+      var donePanel = h('section', { className: 'panel' }, [doneHeading, h('p', { text: ss.mgText[i] })]);
+      if (step.solution) {
+        if (step.solution.intro) donePanel.appendChild(h('p', { text: step.solution.intro }));
+        donePanel.appendChild(h('div', { className: 'compare' }, step.solution.images.map(figure)));
+      }
+      main.appendChild(donePanel);
+      if (current) main.appendChild(continueButton(sc));
+      return doneHeading;
+    }
+
+    if (step.type === 'decision') {
+      if (!current) {
+        var past = state.results.filter(function (r) {
+          return r.storyId === state.storyId && r.sceneId === state.sceneId && r.step === i;
+        })[0];
+        if (past) main.appendChild(resultPanel(sc, step, past, false).section);
+        return null;
+      }
+      if (ss.dec.phase === 'result') {
+        return resultPanel(sc, step, ss.dec.last, true).heading;
+      }
+      var d = renderDecision(sc, step, i);
+      return focusWhat === 'fail' ? d.fail : d.heading;
+    }
+    return null;
+  }
+
+  function advance(sc) {
+    var ss = state.scene;
+    if (ss.step < sc.steps.length - 1) {
+      ss.step += 1;
+      ss.dec = freshDecision();
+      renderScene('step');
+    } else if (sc.next) {
+      state.sceneId = sc.next;
+      state.scene = freshScene();
+      renderScene('heading');
+    } else {
+      if (state.completed.indexOf(state.storyId) === -1) state.completed.push(state.storyId);
+      showMap();
+    }
+  }
+
+  function continueButton(sc) {
+    var ss = state.scene;
+    var lastOfStory = ss.step >= sc.steps.length - 1 && !sc.next;
+    return h('div', { className: 'btn-row' }, [
+      h('button', {
+        type: 'button',
+        className: 'btn btn-primary',
+        text: lastOfStory ? t('seeMap') : t('continue'),
+        onClick: function () { advance(sc); }
+      })
+    ]);
+  }
+
+  function renderDecision(sc, dec, stepIndex) {
+    var ds = state.scene.dec;
+    var headingId = 'decision-h';
+    var heading = h('h3', { id: headingId, text: t('chooseHeading') });
+    var section = h('section', { className: 'panel', 'aria-labelledby': headingId }, [heading]);
+    var failHeading = null;
+
+    if (ds.failId) {
+      var failed = findOption(dec, ds.failId);
+      failHeading = h('h4', { text: t('failHeading') });
+      section.appendChild(failHeading);
+      failed.consequence.forEach(function (p) { section.appendChild(h('p', { text: p })); });
+      section.appendChild(h('p', { text: t('failHint') }));
+    }
+
+    var options = dec.options.map(function (o) {
+      var tried = ds.tried.indexOf(o.id) !== -1;
+      return h('li', null, [
+        h('button', {
+          type: 'button',
+          className: 'choice',
+          disabled: tried,
+          onClick: tried ? null : function () { choose(sc, dec, stepIndex, o); }
+        }, [o.text, tried ? h('span', { className: 'tried', text: t('tried') }) : null])
+      ]);
+    });
+    section.appendChild(h('fieldset', null, [
+      h('legend', { text: dec.legend }),
+      h('ul', { className: 'choice-list' }, options)
+    ]));
+
+    section.appendChild(renderHints(dec));
+    main.appendChild(section);
+    return { heading: heading, fail: failHeading || heading };
+  }
+
+  function renderHints(dec) {
+    var ds = state.scene.dec;
+    var max = dec.hints.length;
+    var list = h('ul', { className: 'hint-list' });
+    var heading = h('h4', { id: 'hints-h', text: t('hintsHeading') });
+    var wrap = h('aside', { 'aria-labelledby': 'hints-h' }, [heading, list]);
+    wrap.hidden = ds.hintLevel === 0;
+
+    function addHint(i) { list.appendChild(h('li', null, [theoMsg([dec.hints[i]])])); }
+    for (var i = 0; i < ds.hintLevel; i++) addHint(i);
+
+    var btn = h('button', { type: 'button', className: 'btn' });
+    function label() {
+      if (ds.hintLevel >= max) {
+        btn.textContent = t('noMoreHints');
+        btn.disabled = true;
+      } else {
+        btn.textContent = t('askTheo') + ', ' + t('askTheoLevel', { level: ds.hintLevel + 1, max: max });
+      }
+    }
+    btn.addEventListener('click', function () {
+      if (ds.hintLevel >= max) return;
+      addHint(ds.hintLevel);
+      ds.hintLevel += 1;
+      wrap.hidden = false;
+      save();
+      announce(t('theoFrom') + ': ' + dec.hints[ds.hintLevel - 1]);
+      label();
+    });
+    label();
+    return h('div', null, [h('div', { className: 'btn-row' }, [btn]), wrap]);
+  }
+
+  function choose(sc, dec, stepIndex, option) {
+    var ds = state.scene.dec;
+    if (option.grade === 'fails') {
+      ds.attempts += 1;
+      ds.tried.push(option.id);
+      if (ds.attempts >= 2) {
+        finish(dec, stepIndex, findOption(dec, dec.fixOption), 0, 'explained');
+        return;
+      }
+      ds.failId = option.id;
+      if (ds.hintLevel === 0) ds.hintLevel = 1;
+      renderScene('fail');
+      return;
+    }
+    var base = ds.attempts === 0 ? dec.minutes : Math.round(dec.minutes / 2);
+    var minutes = option.grade === 'works' ? base : Math.round(base / 2);
+    finish(dec, stepIndex, option, minutes, option.grade);
+  }
+
+  function finish(dec, stepIndex, option, minutes, grade) {
+    var ds = state.scene.dec;
+    if (option.flag) state.flags[option.flag] = true;
+    var result = {
+      storyId: state.storyId,
+      sceneId: state.sceneId,
+      step: stepIndex,
+      label: dec.mapLabel,
+      grade: grade,
+      attempts: ds.attempts,
+      minutes: minutes,
+      optionId: option.id
+    };
+    state.results.push(result);
+    ds.last = result;
+    ds.phase = 'result';
+    renderScene('step');
+  }
+
+  function gradeText(r) {
+    if (r.grade === 'explained') return t('gradeExplained');
+    if (r.grade === 'partly') return t('gradePartly');
+    return r.attempts === 0 ? t('gradeWorks') : t('gradeWorksSecond');
+  }
+
+  function resultPanel(sc, dec, r, current) {
+    var st = currentStory();
+    var option = findOption(dec, r.optionId);
+    var title = r.minutes > 0
+      ? t('resultMinutes', { minutes: r.minutes, name: st.name })
+      : t('resultZero', { name: st.name });
+    var id = 'result-h-' + r.step;
+    var heading = h('h3', { id: id, className: 'result-time', text: title });
+    var section = h('section', { className: 'panel', 'aria-labelledby': id }, [
+      heading,
+      h('p', null, [h('span', { className: 'grade grade-' + r.grade, text: gradeText(r) })])
+    ]);
+    if (r.grade === 'explained') {
+      section.appendChild(h('p', { text: t('resultZeroText', { name: st.name }) }));
+      section.appendChild(theoMsg([dec.explanation]));
+    }
+    option.consequence.forEach(function (p) { section.appendChild(h('p', { text: p })); });
+    if (r.grade === 'partly' && option.fullFix) {
+      section.appendChild(theoMsg([t('partlyIntro'), option.fullFix]));
+    }
+    if (current) section.appendChild(continueButton(sc));
+    main.appendChild(section);
+    return { heading: heading, section: section };
+  }
+
+  /* ---------- building map ---------- */
+
+  function showMap() {
+    state.screen = 'map';
+    save();
+    setPageTitle(t('mapTitle'));
+    updateTotal(true);
+    var heading = h('h1', { text: t('mapTitle') });
+    var nodes = [heading, h('p', { className: 'lead', text: t('mapLead') })];
+
+    var any = false;
+    TEXT.stories.forEach(function (s) {
+      var rs = state.results.filter(function (r) { return r.storyId === s.id; });
+      if (!rs.length) return;
+      any = true;
+      var items = rs.map(function (r) {
+        var dec = s.scenes[r.sceneId].steps[r.step];
+        var option = findOption(dec, r.optionId);
+        var children = [
+          h('h3', { text: r.label }),
+          h('p', null, [h('span', { className: 'grade grade-' + r.grade, text: gradeText(r) })]),
+          h('p', { text: t('mapMinutes', { minutes: r.minutes }) })
+        ];
+        var note = r.grade === 'partly' ? option.fullFix : (r.grade === 'explained' ? dec.explanation : null);
+        if (note) children.push(h('details', null, [h('summary', { text: t('mapFullFix') }), theoMsg([note])]));
+        return h('li', { className: 'map-item' }, children);
+      });
+      nodes.push(h('h2', { text: s.name }));
+      nodes.push(h('ul', { className: 'map-list' }, items));
+    });
+
+    nodes.push(h('p', { className: 'result-time', text: any ? t('mapTotal', { minutes: totalMinutes() }) : t('mapEmpty') }));
+    if (any) {
+      var possible = state.results.reduce(function (sum, r) {
+        return sum + story(r.storyId).scenes[r.sceneId].steps[r.step].minutes;
+      }, 0);
+      var missed = possible - totalMinutes();
+      nodes.push(h('p', { text: missed > 0 ? t('mapMissed', { minutes: missed }) : t('mapAllWon') }));
+    }
+    nodes.push(h('div', { className: 'btn-row' }, [
+      h('button', { type: 'button', className: 'btn btn-primary', text: t('playAnother'), onClick: showSelect }),
+      h('button', { type: 'button', className: 'btn', text: t('home'), onClick: showTitle })
+    ]));
+    main.replaceChildren.apply(main, nodes);
+    focus(heading);
+  }
+
+  /* ---------- start ---------- */
+
+  document.documentElement.lang = TEXT.lang;
+  brandEl.textContent = t('gameTitle');
+  showTitle();
+})();
+</script>
+</body>
+</html>
