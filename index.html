@@ -19,7 +19,7 @@
   --accent-ink: #141416;
   --good: #9fd8a4;
   --partly: #f2c46d;
-  --bad: #f4a3a3;
+  --bad: #ff6b6b;
   --focus: #f2c46d;
   --radius: 10px;
   --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
@@ -253,6 +253,7 @@ window.GAME_TEXT = {
     resultZero: 'No time given back to {name}',
     resultZeroText: '{name} carried the barrier until now.',
     partlyIntro: 'Today this solution worked, but it may not be possible another day. For a long-term fix of the barrier, this would be the better option:',
+    gradeFails: 'Did not work',
     gradeWorks: 'Worked',
     gradeWorksSecond: 'Worked on the second try',
     gradePartly: 'Partly worked',
@@ -262,17 +263,17 @@ window.GAME_TEXT = {
     aboutChar: 'About {name}',
     chooseAnother: 'Choose another story',
     continue: 'Continue',
-    seeMap: 'See the building map',
-    mapTitle: 'The building map',
-    mapLead: 'Every barrier you met this morning, and how it was fixed.',
+    seeMap: 'See the barrier map',
+    mapTitle: 'The barrier map',
+    mapLead: 'Everything that got in the way this morning: how it was handled or prevented, and how much time it freed up for productive work.',
     mapTotal: 'Total time given back: {minutes} minutes',
     mapEmpty: 'No barriers fixed yet.',
-    mapMissed: 'Time that could still be given back: {minutes} minutes. Play a story again to win it back.',
+    mapMissed: 'Another {minutes} minutes are still within reach. Play a story again to win them.',
     mapAllWon: 'You gave back every minute possible.',
     mapFullFix: 'The long-term fix',
     mapMinutes: '{minutes} min given back',
     playAnother: 'Choose another story',
-    mgFound: 'Found it.',
+    mgFoundBadge: 'Found it: {item}',
     mgControls: 'Kiosk controls',
     mgUp: 'Up',
     mgDown: 'Down',
@@ -351,7 +352,7 @@ window.GAME_TEXT = {
               searchLabel: 'Search the kiosk menu',
               target: 'guests',
               wrong: 'Not here. Keep looking.',
-              found: '“Expected guests”. Maya’s name is already on the list. It took her several minutes. Large, high-contrast text or a zoom button would have made it a matter of seconds.',
+              found: 'Maya’s name is already on the list. It took her several minutes. Large, high-contrast text or a zoom button would have made it a matter of seconds.',
               solution: {
                 intro: 'The same kiosk, designed so more people can use it:',
                 images: [
@@ -402,9 +403,11 @@ window.GAME_TEXT = {
             {
               type: 'minigame',
               game: 'toolDemo',
+              continuesItself: true,
               heading: 'At her desk: remembering her setup at home',
               intro: 'Before she opens it, Maya thinks of her own laptop at home, where she read the company’s onboarding wiki last week. Switch on her settings one by one.',
               togglesLegend: 'Maya’s settings',
+              togglesHint: 'Press Space or Enter to switch a setting on or off, or click it.',
               toggles: [
                 { id: 'zoom', label: 'Magnification: 200%' },
                 { id: 'contrast', label: 'High contrast: yellow text on black' },
@@ -430,7 +433,8 @@ window.GAME_TEXT = {
               readerShown: 'What the screen reader says is shown below the screen.',
               note: 'These are Maya’s settings. Another person with low vision might need very different ones. The last line shows what a screen reader says about an image that has a written description: a short description of what the image shows.',
               doneLabel: 'Continue',
-              doneText: 'Maya’s own settings: 200% magnification, high contrast, and a screen reader for long texts.'
+              doneBadge: 'Maya’s own settings: checked',
+              doneText: '200% magnification, high contrast, and a screen reader for long texts.'
             },
             {
               type: 'passage',
@@ -713,8 +717,8 @@ window.GAME_TEXT = {
       if (finished) return;
       if (item.id === cfg.target) {
         finished = true;
-        feedback.textContent = api.t('mgFound') + ' ' + cfg.found;
-        api.done(feedback.textContent);
+        feedback.textContent = api.t('mgFoundBadge', { item: item.label }) + ' ' + cfg.found;
+        api.done(cfg.found, api.t('mgFoundBadge', { item: item.label }));
       } else {
         feedback.textContent = item.label + ': ' + (item.wrong || cfg.wrong);
         api.announce(feedback.textContent);
@@ -755,12 +759,17 @@ window.GAME_TEXT = {
     /* Toggles: native checkboxes */
     var fs = el('fieldset', 'toggles');
     fs.appendChild(el('legend', null, cfg.togglesLegend));
+    if (cfg.togglesHint) fs.appendChild(el('p', 'controls-hint', cfg.togglesHint));
     var toggles = {};
     cfg.toggles.forEach(function (tg) {
       var row = el('div', 'toggle-row');
       var input = document.createElement('input');
       input.type = 'checkbox';
       input.id = uid + '-' + tg.id;
+      /* Space toggles a checkbox natively; Enter is accepted too, as many players expect it. */
+      input.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') { e.preventDefault(); input.click(); }
+      });
       var label = el('label', null, tg.label);
       label.htmlFor = input.id;
       row.appendChild(input);
@@ -808,7 +817,7 @@ window.GAME_TEXT = {
     var row = el('div', 'btn-row');
     var btn = el('button', 'btn btn-primary', cfg.doneLabel);
     btn.type = 'button';
-    btn.addEventListener('click', function () { api.done(cfg.doneText); });
+    btn.addEventListener('click', function () { api.done(cfg.doneText, cfg.doneBadge); });
     row.appendChild(btn);
     section.appendChild(row);
 
@@ -821,7 +830,7 @@ window.GAME_TEXT = {
 /* A Day in Common: game engine.
    Plays any story from the text file. A scene is a sequence of steps:
    passages (story text, flashbacks, illustrations), minigames and decisions.
-   Also handles flags, Theo's hints, time given back, saving and the building map. */
+   Also handles flags, Theo's hints, time given back, saving and the barrier map. */
 (function () {
   'use strict';
 
@@ -1134,15 +1143,23 @@ window.GAME_TEXT = {
         var mg = window.MINIGAMES[step.game](main, step, {
           t: t,
           announce: announce,
-          done: function (text) {
+          done: function (text, badge) {
             ss.mgText[i] = text;
-            advance(sc);
+            if (badge) { ss.mgBadge = ss.mgBadge || {}; ss.mgBadge[i] = badge; }
+            /* A minigame with its own Continue button moves on; others stay on their result. */
+            if (step.continuesItself) advance(sc);
+            else renderScene('step');
           }
         });
         return mg.focusTarget;
       }
       var doneHeading = h('h3', { text: step.heading });
-      var donePanel = h('section', { className: 'panel' }, [doneHeading, h('p', { text: ss.mgText[i] })]);
+      var badge = ss.mgBadge && ss.mgBadge[i];
+      var donePanel = h('section', { className: 'panel' }, [
+        doneHeading,
+        badge ? h('p', null, [h('span', { className: 'grade grade-works', text: badge })]) : null,
+        h('p', { text: ss.mgText[i] })
+      ]);
       if (step.solution) {
         if (step.solution.intro) donePanel.appendChild(h('p', { text: step.solution.intro }));
         donePanel.appendChild(h('div', { className: 'compare' }, step.solution.images.map(figure)));
@@ -1207,7 +1224,7 @@ window.GAME_TEXT = {
 
     if (ds.failId) {
       var failed = findOption(dec, ds.failId);
-      failHeading = h('h4', { text: t('failHeading') });
+      failHeading = h('h4', null, [h('span', { className: 'grade grade-fails', text: t('gradeFails') })]);
       section.appendChild(failHeading);
       failed.consequence.forEach(function (p) { section.appendChild(h('p', { text: p })); });
       section.appendChild(h('p', { text: t('failHint') }));
@@ -1336,7 +1353,7 @@ window.GAME_TEXT = {
     return { heading: heading, section: section };
   }
 
-  /* ---------- building map ---------- */
+  /* ---------- barrier map ---------- */
 
   function showMap() {
     state.screen = 'map';
